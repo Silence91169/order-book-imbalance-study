@@ -1,0 +1,21 @@
+# Recorded market data, merge/recorder logs: large, and never committed
+/data/
+
+# Logs anywhere else
+logs/
+*.log
+
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+*.egg-info/
+
+# macOS
+.DS_Store
+scripts/com.obi.recorder.plist

@@ -1,0 +1,32 @@
+# Recorder settings (task 1). Times are UTC. Paths are relative to the project root.
+
+[recorder]
+data_dir = "data"
+symbols = ["BTCUSDT", "ETHUSDT", "SOLUSDT"]
+depth_speed = "100ms"            # fastest documented diff speed for @depth
+flush_seconds = 60               # how often buffers are written to Parquet (max data lost in a crash)
+snapshot_every_minutes = 15      # periodic REST snapshot (also taken after every connect and every gap)
+snapshot_limit = 1000            # max allowed by GET /fapi/v1/depth (weight 20)
+snapshot_min_spacing_seconds = 1 # pause between snapshot requests, to stay gentle on rate limits
+clock_check_minutes = 10         # compare local clock with GET /fapi/v1/time
+clock_samples = 5                # requests per check; the fastest round trip is used (see recorder.best_clock_estimate)
+clock_sample_spacing_seconds = 0.2
+exchange_info_minutes = 60       # re-check tick/lot sizes
+health_seconds = 60              # health log line + disk check
+bookticker_stop_free_gb = 30     # low-disk step 1: below this, stop storing bookTicker (depth + trades continue)
+min_free_gb = 15                 # low-disk step 2 (floor): below this, stop everything. Nothing is ever deleted.
+raw_sample_minutes = 10          # raw JSON kept for the first N minutes after start and after each UTC midnight
+zstd_level = 9                   # chosen in experiment E001
+reconnect_base_delay_seconds = 1 # backoff: 1, 2, 4, ... capped at 60 s
+end_utc = "2027-01-17T23:59:59Z" # last moment of the final test window (CLAUDE.md rule 3)
+
+[urls]
+public_ws = "wss://fstream.binance.com/public/stream"   # depth + bookTicker
+market_ws = "wss://fstream.binance.com/market/stream"   # aggTrade
+rest = "https://fapi.binance.com"
+
+[merge]
+# Used only by `python -m obi.data.merge`, which runs only when started by hand (never by launchd).
+delete_originals = false         # stays false until the owner approves the merge tests. Only a literal true enables it.
+keep_recent_days = 2             # never touch today or the 2 finished days before it (minimum 2)
+zstd_level = 19                  # E004

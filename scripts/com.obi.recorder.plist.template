@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd agent for the obi-study recorder (task 1).
+  - RunAtLoad: starts when installed and at every login.
+  - KeepAlive/SuccessfulExit=false: restarted only if it exits non-zero (a crash).
+    Planned stops exit 0 and stay stopped: end time 2027-01-17 23:59:59 UTC, the 15 GB disk floor, or SIGTERM.
+  - ThrottleInterval: at least 10 s between restarts.
+  - ExitTimeOut: on stop, launchd sends SIGTERM and waits up to 60 s for the final Parquet flush.
+  Install / stop commands: docs/PLAN_task1_recorder.md, section "Running it".
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.obi.recorder</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>__PROJECT_DIR__/scripts/run_recorder.sh</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key>
+    <dict><key>SuccessfulExit</key><false/></dict>
+    <key>WorkingDirectory</key><string>__PROJECT_DIR__</string>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>ExitTimeOut</key><integer>60</integer>
+    <key>StandardOutPath</key><string>__PROJECT_DIR__/data/logs/launchd.out.log</string>
+    <key>StandardErrorPath</key><string>__PROJECT_DIR__/data/logs/launchd.err.log</string>
+</dict>
+</plist>

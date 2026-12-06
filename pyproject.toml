@@ -1,0 +1,27 @@
+[project]
+name = "obi-study"
+version = "0.1.0"
+description = "Does order-book imbalance survive trading costs? (Binance USD-M, simulation only)"
+requires-python = ">=3.13"
+# Only what tasks 0-1 need. Later tasks add scikit-learn, lightgbm, hftbacktest, matplotlib when they start.
+dependencies = [
+    "websockets>=17.4",   # websocket client (asyncio API)
+    "certifi",            # trusted CA bundle; python.org Python ships none
+    "pyarrow",            # Parquet writing
+    "polars",             # reading/analysis
+    "numpy",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/obi"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
