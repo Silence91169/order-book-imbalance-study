@@ -17,6 +17,11 @@ from .config import load_config
 from .recorder import Recorder
 
 
+def exit_code(reason: str) -> int:
+    """Return non-zero for an unplanned background-task failure."""
+    return 1 if reason.startswith("task_failed:") else 0
+
+
 def setup_logging(log_dir) -> None:
     log_dir.mkdir(parents=True, exist_ok=True)
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -41,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(cfg.data_dir / "logs")
     reason = asyncio.run(Recorder(cfg).run(duration_s=args.duration_seconds))
     logging.getLogger("obi.recorder").info("exit reason: %s", reason)
-    return 0
+    return exit_code(reason)
 
 
 if __name__ == "__main__":
