@@ -155,6 +155,24 @@ class Recorder:
         except TimeoutError:
             return False
 
+    def task_done(self, task: asyncio.Task) -> None:
+        """Stop the recorder if a required background task crashes.
+
+        Without this supervision, a failed flusher, health check, snapshot
+        worker, or stream task could disappear while ``run`` continued waiting
+        until the research deadline.  That would make an incomplete recording
+        look healthy.
+        """
+        if task.cancelled():
+            return
+        error = task.exception()
+        if error is None or self.stop_event.is_set():
+            return
+        name = task.get_name()
+        self.event("task_failed", None, task=name, error=repr(error))
+        log.error("required task %s failed: %r", name, error)
+        self.stop(f"task_failed:{name}")
+
     # ------------------------------------------------------------------ main
     async def run(self, duration_s: float | None = None) -> str:
         self.cfg.data_dir.mkdir(parents=True, exist_ok=True)
@@ -179,17 +197,20 @@ class Recorder:
             except (NotImplementedError, RuntimeError):  # not available in some test setups
                 pass
 
-        tasks = [
-            asyncio.create_task(self.stream_loop("public", self.cfg.public_url)),
-            asyncio.create_task(self.stream_loop("market", self.cfg.market_url)),
-            asyncio.create_task(self.snapshot_worker()),
-            asyncio.create_task(self.periodic(self.cfg.snapshot_every_minutes * 60, self.schedule_all_snapshots)),
-            asyncio.create_task(self.periodic(self.cfg.flush_seconds, self.flush)),
-            asyncio.create_task(self.periodic(self.cfg.clock_check_minutes * 60, self.check_clock, run_now=True)),
-            asyncio.create_task(self.periodic(self.cfg.exchange_info_minutes * 60, self.refresh_exchange_info)),
-            asyncio.create_task(self.periodic(self.cfg.health_seconds, self.health)),
-            asyncio.create_task(self.deadline(duration_s)),
+        task_specs = [
+            ("public_stream", self.stream_loop("public", self.cfg.public_url)),
+            ("market_stream", self.stream_loop("market", self.cfg.market_url)),
+            ("snapshot_worker", self.snapshot_worker()),
+            ("snapshot_schedule", self.periodic(self.cfg.snapshot_every_minutes * 60, self.schedule_all_snapshots)),
+            ("flusher", self.periodic(self.cfg.flush_seconds, self.flush)),
+            ("clock", self.periodic(self.cfg.clock_check_minutes * 60, self.check_clock, run_now=True)),
+            ("exchange_info", self.periodic(self.cfg.exchange_info_minutes * 60, self.refresh_exchange_info)),
+            ("health", self.periodic(self.cfg.health_seconds, self.health)),
+            ("deadline", self.deadline(duration_s)),
         ]
+        tasks = [asyncio.create_task(coro, name=name) for name, coro in task_specs]
+        for task in tasks:
+            task.add_done_callback(self.task_done)
         await self.stop_event.wait()
         for t in tasks:
             t.cancel()
