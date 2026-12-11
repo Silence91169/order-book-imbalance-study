@@ -1,5 +1,7 @@
 # Does order-book imbalance survive trading costs?
 
+[![tests](https://github.com/Silence91169/order-book-imbalance-study/actions/workflows/tests.yml/badge.svg)](https://github.com/Silence91169/order-book-imbalance-study/actions/workflows/tests.yml)
+
 Can order-book imbalance on Binance USD-M futures (BTCUSDT, ETHUSDT, SOLUSDT) be traded profitably once fees,
 latency and queue position are included?
 
