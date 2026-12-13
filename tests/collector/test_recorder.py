@@ -115,3 +115,26 @@ def test_stops_when_disk_runs_low_during_run(tmp_path):
     assert asyncio.run(rec.run(duration_s=30)) == "disk_low"
     assert time.time() - t0 < 5
     assert "disk_low" in [e["kind"] for e in read(tmp_path, "events")]
+
+
+def test_required_background_task_failure_stops_the_recorder(tmp_path):
+    rec = Recorder(
+        make_cfg(tmp_path, 1),
+        fetch_json=FakeRest(),
+        free_bytes=lambda: 500 * GB,
+    )
+
+    async def broken_health_check():
+        raise RuntimeError("simulated health failure")
+
+    rec.health = broken_health_check
+    started = time.monotonic()
+    reason = asyncio.run(rec.run(duration_s=30))
+
+    assert reason == "task_failed:health"
+    assert time.monotonic() - started < 5
+    failures = [e for e in read(tmp_path, "events") if e["kind"] == "task_failed"]
+    assert len(failures) == 1
+    detail = json.loads(failures[0]["detail"])
+    assert detail["task"] == "health"
+    assert "simulated health failure" in detail["error"]

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import tomllib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 
@@ -80,9 +80,41 @@ def load_config(path: str | Path, **overrides) -> Config:
         rest=urls["rest"],
     )
     fields.update(overrides)
+
+    # A naive datetime is interpreted in the host's local timezone by
+    # ``datetime.timestamp()``.  That would make the same recorder config stop
+    # at different instants on machines in different timezones, which is
+    # especially dangerous around the frozen final-test window.
+    end_utc = fields["end_utc"]
+    if end_utc.tzinfo is None or end_utc.utcoffset() is None:
+        raise ValueError("end_utc must include a timezone (use a trailing Z for UTC)")
+    fields["end_utc"] = end_utc.astimezone(timezone.utc)
+
     cfg = Config(**fields)
+    if not cfg.symbols:
+        raise ValueError("symbols must contain at least one market")
+    if len(set(cfg.symbols)) != len(cfg.symbols):
+        raise ValueError("symbols must not contain duplicates")
     if cfg.bookticker_stop_free_gb < cfg.min_free_gb:
         raise ValueError("bookticker_stop_free_gb must be >= min_free_gb (bookTicker is stopped first)")
     if cfg.clock_samples < 1:
         raise ValueError("clock_samples must be >= 1")
+    positive = (
+        "flush_seconds",
+        "snapshot_every_minutes",
+        "snapshot_limit",
+        "clock_check_minutes",
+        "exchange_info_minutes",
+        "health_seconds",
+        "bookticker_stop_free_gb",
+        "min_free_gb",
+        "reconnect_base_delay_seconds",
+    )
+    for name in positive:
+        if getattr(cfg, name) <= 0:
+            raise ValueError(f"{name} must be > 0")
+    non_negative = ("snapshot_min_spacing_seconds", "clock_sample_spacing_seconds", "raw_sample_minutes")
+    for name in non_negative:
+        if getattr(cfg, name) < 0:
+            raise ValueError(f"{name} must be >= 0")
     return cfg
